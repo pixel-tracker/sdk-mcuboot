@@ -82,6 +82,33 @@ static NRF_UARTE_Type *nrf_uarte_to_clean[] = {
 static void nrf_cleanup_clock(void)
 {
     nrf_clock_int_disable(NRF_CLOCK, 0xFFFFFFFF);
+#if defined(NRF_CLOCK_HAS_XO) && NRF_CLOCK_HAS_XO
+    /* Stop HFXO (and XO24M) if left running by bootloader so the chain-loaded
+     * application receives a clean XOSTARTED/XOTUNED sequence on its first start.
+     */
+    if (nrf_clock_is_running(NRF_CLOCK, NRF_CLOCK_DOMAIN_HFCLK, NULL) ||
+        nrf_clock_start_task_check(NRF_CLOCK, NRF_CLOCK_DOMAIN_HFCLK)) {
+        nrf_clock_task_trigger(NRF_CLOCK, NRF_CLOCK_TASK_HFCLKSTOP);
+        for (uint32_t i = 0; i < 10000U; i++) {
+            if (!nrf_clock_is_running(NRF_CLOCK, NRF_CLOCK_DOMAIN_HFCLK, NULL)) {
+                break;
+            }
+        }
+        nrf_clock_event_clear(NRF_CLOCK, NRF_CLOCK_EVENT_HFCLKSTARTED);
+#if defined(NRF_CLOCK_HAS_XO_TUNE) && NRF_CLOCK_HAS_XO_TUNE
+        nrf_clock_event_clear(NRF_CLOCK, NRF_CLOCK_EVENT_XOTUNED);
+        nrf_clock_event_clear(NRF_CLOCK, NRF_CLOCK_EVENT_XOTUNEFAILED);
+        nrf_clock_event_clear(NRF_CLOCK, NRF_CLOCK_EVENT_XOTUNEERROR);
+#endif
+    }
+#if defined(NRF_CLOCK_HAS_HFCLK24M) && NRF_CLOCK_HAS_HFCLK24M
+    if (nrf_clock_is_running(NRF_CLOCK, NRF_CLOCK_DOMAIN_HFCLK24M, NULL) ||
+        nrf_clock_start_task_check(NRF_CLOCK, NRF_CLOCK_DOMAIN_HFCLK24M)) {
+        nrf_clock_task_trigger(NRF_CLOCK, NRF_CLOCK_TASK_HFCLK24MSTOP);
+        nrf_clock_event_clear(NRF_CLOCK, NRF_CLOCK_EVENT_HFCLK24MSTARTED);
+    }
+#endif
+#endif
 }
 #endif
 

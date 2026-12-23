@@ -21,6 +21,7 @@
 #include <zephyr/kernel.h>
 #include "bootutil/bootutil_log.h"
 #include <zephyr/usb/usb_device.h>
+#include <zephyr/usb/usbd.h>
 
 #if defined(CONFIG_BOOT_SERIAL_UART) && defined(CONFIG_UART_CONSOLE) && \
     (!DT_HAS_CHOSEN(zephyr_uart_mcumgr) ||                              \
@@ -224,7 +225,20 @@ boot_uart_fifo_init(void)
 		return (-1);
 	}
 
-#if CONFIG_BOOT_SERIAL_CDC_ACM
+#if CONFIG_BOOT_SERIAL_CDC_ACM && defined(CONFIG_USB_DEVICE_STACK_NEXT)
+	/* 新 USB 栈：cdc_acm_serial 只做描述符/配置与 usbd_init（不在启动时使能，
+	 * 否则 usbd_enable 会在校验镜像之前阻塞等待 VBUS）；进入串口恢复时才使能。
+	 */
+	int rc = -ENODEV;
+
+	STRUCT_SECTION_FOREACH(usbd_context, uds_ctx) {
+		rc = usbd_enable(uds_ctx);
+		break;
+	}
+	if (rc) {
+		return (-1);
+	}
+#elif CONFIG_BOOT_SERIAL_CDC_ACM
 	int rc = usb_enable(NULL);
 	if (rc) {
 		return (-1);

@@ -37,7 +37,8 @@ config BOOT_SERIAL_UART
 
 config BOOT_SERIAL_CDC_ACM
 	bool "CDC ACM"
-	select USB_DEVICE_STACK
+	# nRF54L USBHS (DWC2) 只有新 USB 栈驱动；由应用显式选 NEXT 时不再强拉旧栈
+	select USB_DEVICE_STACK if !USB_DEVICE_STACK_NEXT
 	help
 	  This setting will choose CDC ACM for serial recovery unless chosen
 	  "zephyr,uart-mcumgr" is present, in which case the chosen takes
